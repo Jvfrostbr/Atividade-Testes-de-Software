@@ -76,4 +76,58 @@ public class TesteCliente {
 		c1.removerConta("1"); 
 	}
 
+	@Test
+	public void removerTodasAsContas_limpaListaDeContas() {
+		Cliente c1 = new Cliente("nome", "123");
+		c1.removerTodasAsContas();
+		assertEquals(null, c1.getContas());
+	}
+
+	@Test
+	public void consultarNumeroConta_retornaContaPorIndice() throws ClienteJaPossuiContaException {
+		Cliente c1 = new Cliente("nome", "123");
+		c1.adicionarConta("10");
+		c1.adicionarConta("20");
+		assertEquals("10", c1.consultarNumeroConta(0));
+		assertEquals("20", c1.consultarNumeroConta(1));
+	}
+
+	@Test
+	public void setNomeESetCpf_alteramDadosCorretamente() {
+		Cliente c1 = new Cliente("Carlos", "111");
+		c1.setNome("Maria");
+		c1.setCpf("222");
+		assertEquals("Maria", c1.getNome());
+		assertEquals("222", c1.getCpf());
+	}
+
+	@Test
+	public void equals_mesmoCpf_retornaTrue() {
+		Cliente c1 = new Cliente("Carlos", "111");
+		Cliente c2 = new Cliente("Outro Nome", "111");
+		assertEquals(true, c1.equals(c2));
+	}
+
+	@Test
+	public void equals_cpfsDiferentes_retornaFalse() {
+		Cliente c1 = new Cliente("Carlos", "111");
+		Cliente c2 = new Cliente("Carlos", "222");
+		assertEquals(false, c1.equals(c2));
+	}
+
+	@Test
+	public void equals_objetoNaoCliente_retornaFalse() {
+		Cliente c1 = new Cliente("Carlos", "111");
+		assertEquals(false, c1.equals("111"));
+		assertEquals(false, c1.equals(null));
+	}
+
+	@Test
+	public void toString_retornaStringFormatadaComDados() {
+		Cliente c1 = new Cliente("Carlos", "111");
+		String str = c1.toString();
+		assertEquals(true, str.contains("Carlos"));
+		assertEquals(true, str.contains("111"));
+	}
+
 }

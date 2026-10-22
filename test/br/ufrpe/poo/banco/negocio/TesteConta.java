@@ -122,4 +122,33 @@ public class TesteConta {
 		assertEquals(false, c1.equals(s));
 	}
 
+	@Test
+	public void equalsObjetoNulo() {
+		Conta c1 = new Conta("456", 50);
+		assertEquals(false, c1.equals(null));
+	}
+
+	@Test
+	public void setSaldoESetNumeroAlteramAtributos() {
+		Conta c1 = new Conta("100", 50);
+		c1.setNumero("200");
+		c1.setSaldo(350);
+		assertEquals("200", c1.getNumero());
+		assertEquals(350, c1.getSaldo(), 0.0001);
+	}
+
+	@Test
+	public void creditarValorZeroNaoAlteraSaldo() {
+		Conta c1 = new Conta("100", 50);
+		c1.creditar(0);
+		assertEquals(50, c1.getSaldo(), 0.0001);
+	}
+
+	@Test
+	public void equalsContasComNumerosDiferentesRetornaFalse() {
+		Conta c1 = new Conta("123", 50);
+		Conta c2 = new Conta("456", 50);
+		assertEquals(false, c1.equals(c2));
+	}
+
 }

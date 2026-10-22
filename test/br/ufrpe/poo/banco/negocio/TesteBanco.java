@@ -9,7 +9,13 @@ import java.io.IOException;
 import org.junit.Before;
 import org.junit.Test;
 
+import br.ufrpe.poo.banco.exceptions.ClienteJaCadastradoException;
+import br.ufrpe.poo.banco.exceptions.ClienteJaPossuiContaException;
+import br.ufrpe.poo.banco.exceptions.ClienteNaoCadastradoException;
+import br.ufrpe.poo.banco.exceptions.ClienteNaoPossuiContaException;
+import br.ufrpe.poo.banco.exceptions.ContaJaAssociadaException;
 import br.ufrpe.poo.banco.exceptions.ContaJaCadastradaException;
+import br.ufrpe.poo.banco.exceptions.ContaNaoEncontradaException;
 import br.ufrpe.poo.banco.exceptions.InicializacaoSistemaException;
 import br.ufrpe.poo.banco.exceptions.RepositorioException;
 import br.ufrpe.poo.banco.exceptions.SaldoInsuficienteException;
@@ -129,6 +135,67 @@ public class TesteBanco {
 		poupanca.renderJuros(0.008);
 		assertEquals(saldoComJuros, poupanca.getSaldo(), 0);
 	}
-		
+
+	@Test(expected = ContaNaoEncontradaException.class)
+	public void associarConta_contaInexistente_lancaContaNaoEncontradaException()
+			throws Exception {
+		Cliente c = new Cliente("Ana", "111");
+		banco.cadastrarCliente(c);
+		banco.associarConta("111", "9999");
+	}
+
+	@Test(expected = ClienteNaoCadastradoException.class)
+	public void associarConta_clienteInexistente_lancaClienteNaoCadastradoException()
+			throws Exception {
+		Conta conta = new Conta("500", 100);
+		banco.cadastrar(conta);
+		banco.associarConta("999999", "500");
+	}
+
+	@Test(expected = ContaJaAssociadaException.class)
+	public void associarConta_contaJaAssociadaAOutroCliente_lancaContaJaAssociadaException()
+			throws Exception {
+		Conta conta = new Conta("501", 100);
+		banco.cadastrar(conta);
+
+		Cliente c1 = new Cliente("Ana", "111");
+		Cliente c2 = new Cliente("Bia", "222");
+		banco.cadastrarCliente(c1);
+		banco.cadastrarCliente(c2);
+
+		banco.associarConta("111", "501");
+		// Tentar associar mesma conta ao cliente 222
+		banco.associarConta("222", "501");
+	}
+
+	@Test
+	public void associarConta_dadosValidos_sucesso() throws Exception {
+		Conta conta = new Conta("502", 100);
+		banco.cadastrar(conta);
+
+		Cliente c = new Cliente("Ana", "111");
+		banco.cadastrarCliente(c);
+
+		banco.associarConta("111", "502");
+		Cliente retornado = banco.procurarCliente("111");
+		assertEquals(1, retornado.getContas().size());
+		assertEquals("502", retornado.consultarNumeroConta(0));
+	}
+
+	@Test(expected = ClienteNaoCadastradoException.class)
+	public void removerCliente_clienteInexistente_lancaClienteNaoCadastradoException()
+			throws Exception {
+		banco.removerCliente("inexistente");
+	}
+
+	@Test
+	public void removerCliente_clienteSemContas_removeComSucesso() throws Exception {
+		Cliente c = new Cliente("Carlos", "333");
+		banco.cadastrarCliente(c);
+
+		banco.removerCliente("333");
+
+		assertEquals(null, banco.procurarCliente("333"));
+	}
 
 }

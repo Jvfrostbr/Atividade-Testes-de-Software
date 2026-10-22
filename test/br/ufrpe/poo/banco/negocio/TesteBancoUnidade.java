@@ -8,11 +8,19 @@ import static org.mockito.Mockito.when;
 import org.junit.Ignore;
 import org.junit.Test;
 
+import br.ufrpe.poo.banco.dados.IRepositorioClientes;
 import br.ufrpe.poo.banco.dados.IRepositorioContas;
+import br.ufrpe.poo.banco.exceptions.AtualizacaoNaoRealizadaException;
+import br.ufrpe.poo.banco.exceptions.ClienteJaCadastradoException;
+import br.ufrpe.poo.banco.exceptions.ClienteNaoCadastradoException;
+import br.ufrpe.poo.banco.exceptions.ClienteNaoPossuiContaException;
 import br.ufrpe.poo.banco.exceptions.ContaJaCadastradaException;
 import br.ufrpe.poo.banco.exceptions.ContaNaoEncontradaException;
 import br.ufrpe.poo.banco.exceptions.RenderBonusContaEspecialException;
+import br.ufrpe.poo.banco.exceptions.RenderJurosPoupancaException;
 import br.ufrpe.poo.banco.exceptions.RepositorioException;
+import br.ufrpe.poo.banco.exceptions.SaldoInsuficienteException;
+import br.ufrpe.poo.banco.exceptions.ValorInvalidoException;
 
 /**
  * Testa a classe Banco independente da implementa��o dos repositorios.
@@ -26,6 +34,12 @@ public class TesteBancoUnidade {
 		IRepositorioContas contasMock = mock(IRepositorioContas.class);
 		Banco bancoMock = new Banco(null, contasMock);
 		return bancoMock;
+	}
+
+	public static Banco getBancoMockCompleto() {
+		IRepositorioClientes clientesMock = mock(IRepositorioClientes.class);
+		IRepositorioContas contasMock = mock(IRepositorioContas.class);
+		return new Banco(clientesMock, contasMock);
 	}
 
 	@Test
@@ -84,5 +98,161 @@ public class TesteBancoUnidade {
 		assertEquals(201, conta.getSaldo(),0);
 	}
 
+	/**
+	 * Regra 6: Testar o método removerConta da classe Banco usando Mockito.
+	 */
+	@Test(expected = ClienteNaoCadastradoException.class)
+	public void removerConta_clienteNaoCadastrado_lancaClienteNaoCadastradoException()
+			throws RepositorioException, ContaNaoEncontradaException, ClienteNaoPossuiContaException, ClienteNaoCadastradoException {
+		// Arrange
+		Banco banco = getBancoMockCompleto();
+		Cliente cliente = new Cliente("João", "111");
+		when(banco.clientes.procurar("111")).thenReturn(null);
 
+		// Act
+		banco.removerConta(cliente, "123");
+	}
+
+	@Test(expected = ContaNaoEncontradaException.class)
+	public void removerConta_contaNaoEncontradaNoRepositorio_lancaContaNaoEncontradaException()
+			throws RepositorioException, ContaNaoEncontradaException, ClienteNaoPossuiContaException, ClienteNaoCadastradoException {
+		// Arrange
+		Banco banco = getBancoMockCompleto();
+		Cliente cliente = new Cliente("João", "111");
+		when(banco.clientes.procurar("111")).thenReturn(cliente);
+		when(banco.contas.procurar("123")).thenReturn(null);
+
+		// Act
+		banco.removerConta(cliente, "123");
+	}
+
+	@Test(expected = ContaNaoEncontradaException.class)
+	public void removerConta_falhaAoRemoverContaDoRepositorio_lancaContaNaoEncontradaException()
+			throws RepositorioException, ContaNaoEncontradaException, ClienteNaoPossuiContaException, ClienteNaoCadastradoException {
+		// Arrange
+		Banco banco = getBancoMockCompleto();
+		Cliente cliente = new Cliente("João", "111");
+		Conta conta = new Conta("123", 100);
+		when(banco.clientes.procurar("111")).thenReturn(cliente);
+		when(banco.contas.procurar("123")).thenReturn(conta);
+		when(banco.contas.remover("123")).thenReturn(false);
+
+		// Act
+		banco.removerConta(cliente, "123");
+	}
+
+	@Test(expected = ClienteNaoPossuiContaException.class)
+	public void removerConta_clienteNaoPossuiContaAssociada_lancaClienteNaoPossuiContaException()
+			throws RepositorioException, ContaNaoEncontradaException, ClienteNaoPossuiContaException, ClienteNaoCadastradoException {
+		// Arrange
+		Banco banco = getBancoMockCompleto();
+		Cliente cliente = new Cliente("João", "111"); // cliente sem conta adicionada
+		Conta conta = new Conta("123", 100);
+		when(banco.clientes.procurar("111")).thenReturn(cliente);
+		when(banco.contas.procurar("123")).thenReturn(conta);
+		when(banco.contas.remover("123")).thenReturn(true);
+
+		// Act
+		banco.removerConta(cliente, "123");
+	}
+
+	@Test
+	public void removerConta_dadosValidos_removeComSucesso()
+			throws Exception {
+		// Arrange
+		Banco banco = getBancoMockCompleto();
+		Cliente cliente = new Cliente("João", "111");
+		cliente.adicionarConta("123");
+		Conta conta = new Conta("123", 100);
+		when(banco.clientes.procurar("111")).thenReturn(cliente);
+		when(banco.contas.procurar("123")).thenReturn(conta);
+		when(banco.contas.remover("123")).thenReturn(true);
+		when(banco.clientes.atualizar(cliente)).thenReturn(true);
+
+		// Act
+		banco.removerConta(cliente, "123");
+
+		// Assert
+		assertEquals(-1, cliente.procurarConta("123"));
+	}
+
+	@Test(expected = ClienteJaCadastradoException.class)
+	public void cadastrarCliente_clienteJaExiste_lancaClienteJaCadastradoException()
+			throws RepositorioException, ClienteJaCadastradoException {
+		Banco banco = getBancoMockCompleto();
+		Cliente c = new Cliente("Ana", "222");
+		when(banco.clientes.inserir(c)).thenReturn(false);
+		banco.cadastrarCliente(c);
+	}
+
+	@Test
+	public void cadastrarCliente_clienteNovo_sucesso()
+			throws RepositorioException, ClienteJaCadastradoException {
+		Banco banco = getBancoMockCompleto();
+		Cliente c = new Cliente("Ana", "222");
+		when(banco.clientes.inserir(c)).thenReturn(true);
+		banco.cadastrarCliente(c);
+	}
+
+	@Test(expected = AtualizacaoNaoRealizadaException.class)
+	public void atualizarCliente_falhaNoRepositorio_lancaAtualizacaoNaoRealizadaException()
+			throws RepositorioException, AtualizacaoNaoRealizadaException {
+		Banco banco = getBancoMockCompleto();
+		Cliente c = new Cliente("Ana", "222");
+		when(banco.clientes.atualizar(c)).thenReturn(false);
+		banco.atualizarCliente(c);
+	}
+
+	@Test
+	public void atualizarCliente_sucesso_atualizaSemExcecao()
+			throws RepositorioException, AtualizacaoNaoRealizadaException {
+		Banco banco = getBancoMockCompleto();
+		Cliente c = new Cliente("Ana", "222");
+		when(banco.clientes.atualizar(c)).thenReturn(true);
+		banco.atualizarCliente(c);
+	}
+
+	@Test(expected = ValorInvalidoException.class)
+	public void debitar_valorNegativo_lancaValorInvalidoException()
+			throws RepositorioException, SaldoInsuficienteException, ValorInvalidoException {
+		Banco banco = getBancoMockCompleto();
+		Conta conta = new Conta("1", 100);
+		banco.debitar(conta, -10);
+	}
+
+	@Test(expected = ValorInvalidoException.class)
+	public void creditar_valorNegativo_lancaValorInvalidoException()
+			throws RepositorioException, ValorInvalidoException {
+		Banco banco = getBancoMockCompleto();
+		Conta conta = new Conta("1", 100);
+		banco.creditar(conta, -10);
+	}
+
+	@Test(expected = RenderJurosPoupancaException.class)
+	public void renderJuros_contaNaoPoupanca_lancaRenderJurosPoupancaException()
+			throws RenderJurosPoupancaException, ContaNaoEncontradaException, RepositorioException {
+		Banco banco = getBancoMockCompleto();
+		Conta conta = new Conta("1", 100);
+		banco.renderJuros(conta);
+	}
+
+	@Test(expected = ContaNaoEncontradaException.class)
+	public void renderJuros_poupancaInexistente_lancaContaNaoEncontradaException()
+			throws RenderJurosPoupancaException, ContaNaoEncontradaException, RepositorioException {
+		Banco banco = getBancoMockCompleto();
+		Poupanca p = new Poupanca("1", 100);
+		when(banco.contas.existe("1")).thenReturn(false);
+		banco.renderJuros(p);
+	}
+
+	@Test
+	public void renderJuros_poupancaExistente_aplicaJurosComSucesso()
+			throws RenderJurosPoupancaException, ContaNaoEncontradaException, RepositorioException {
+		Banco banco = getBancoMockCompleto();
+		Poupanca p = new Poupanca("1", 100);
+		when(banco.contas.existe("1")).thenReturn(true);
+		when(banco.contas.atualizar(p)).thenReturn(true);
+		banco.renderJuros(p);
+		assertEquals(150.0, p.getSaldo(), 0.001);
+	}
 }
