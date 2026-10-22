@@ -13,9 +13,6 @@ import java.io.IOException;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
-
 import br.ufrpe.poo.banco.exceptions.RepositorioException;
 import br.ufrpe.poo.banco.exceptions.SaldoInsuficienteException;
 import br.ufrpe.poo.banco.iterator.IteratorContaAbstrata;
@@ -25,7 +22,6 @@ import br.ufrpe.poo.banco.negocio.ContaEspecial;
 import br.ufrpe.poo.banco.negocio.ContaImposto;
 import br.ufrpe.poo.banco.negocio.Poupanca;
 
-@RunWith(JUnit4.class)
 public class TesteRepositorioContasArquivoTxt {
 
 	private File arquivoTeste;
@@ -64,8 +60,19 @@ public class TesteRepositorioContasArquivoTxt {
 
 	@Test(expected = RepositorioException.class)
 	public void construtor_diretorioInvalido_lancaRepositorioException() throws Exception {
-		File arquivoInvalido = new File("/caminho/impossivel/de/criar/contas.txt");
-		new RepositorioContasArquivoTxt(arquivoInvalido);
+		java.io.PrintStream originalErr = System.err;
+		java.io.ByteArrayOutputStream errBaos = new java.io.ByteArrayOutputStream();
+		try {
+			System.setErr(new java.io.PrintStream(errBaos));
+			File arquivoInvalido = new File("/caminho/impossivel/de/criar/contas.txt");
+			try {
+				new RepositorioContasArquivoTxt(arquivoInvalido);
+			} finally {
+				assertTrue("Deveria imprimir stack trace", errBaos.toString().length() > 0);
+			}
+		} finally {
+			System.setErr(originalErr);
+		}
 	}
 
 	@Test(expected = Exception.class)
@@ -144,6 +151,13 @@ public class TesteRepositorioContasArquivoTxt {
 		assertTrue(repo.existe("202"));
 		assertTrue(repo.existe("203"));
 		assertFalse(repo.existe("99999"));
+
+		String conteudo = java.nio.file.Files.readString(arquivoTeste.toPath());
+		assertTrue(conteudo.contains("0 200 100.0"));
+		assertTrue(conteudo.contains("1 201 200.0"));
+		assertTrue(conteudo.contains("2 202 300.0"));
+		assertTrue(conteudo.contains("3 203 400.0 0.0"));
+		assertTrue(conteudo.endsWith("\n"));
 	}
 
 	@Test(expected = RepositorioException.class)
@@ -259,6 +273,13 @@ public class TesteRepositorioContasArquivoTxt {
 		assertTrue(repo.atualizar(p));
 		assertTrue(repo.atualizar(ci));
 		assertTrue(repo.atualizar(ce));
+
+		String conteudo = java.nio.file.Files.readString(arquivoTeste.toPath());
+		assertTrue(conteudo.contains("0 401 110.0"));
+		assertTrue(conteudo.contains("0 402 220.0"));
+		assertTrue(conteudo.contains("2 403 330.0"));
+		assertTrue(conteudo.contains("0 404 440.0"));
+		assertTrue(conteudo.endsWith("\n"));
 	}
 
 	@Test

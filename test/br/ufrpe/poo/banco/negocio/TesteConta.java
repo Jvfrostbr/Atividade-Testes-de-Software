@@ -6,7 +6,6 @@ import static org.junit.Assert.fail;
 
 import org.junit.Ignore;
 import org.junit.Test;
-import org.junit.jupiter.api.DisplayName;
 
 import br.ufrpe.poo.banco.exceptions.SaldoInsuficienteException;
 
@@ -67,7 +66,6 @@ public class TesteConta {
 	 * existe saldo suficiente
 	 */
 	@Test
-	@DisplayName("Debitar valor maior que o saldo nao deve alterar o saldo da conta")
 	public void debitarSaldoInsuficienteNaoMudaSaldo() {
 		
 		Conta c = new Conta("2132", 42342);
