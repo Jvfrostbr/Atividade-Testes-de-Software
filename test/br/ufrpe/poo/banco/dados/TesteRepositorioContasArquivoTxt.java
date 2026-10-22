@@ -17,6 +17,7 @@ import java.util.List;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 
 import br.ufrpe.poo.banco.exceptions.RepositorioException;
@@ -107,11 +108,46 @@ public class TesteRepositorioContasArquivoTxt {
 	 * Scanner continua null e o finally de lerArquivo lanca NullPointerException
 	 * em vez de RepositorioException. Aqui o "arquivo" e uma pasta.
 	 */
-	//@Test(expected = RepositorioException.class)
+	@Ignore("Bug conhecido: ver Issue 7 no GitHub (diretorio nao validado no construtor)")
+	@Test(expected = RepositorioException.class)
 	public void construtor_caminhoEUmaPasta_lancaRepositorioException() throws Exception {
 		File pasta = Files.createTempDirectory("contas_pasta").toFile();
 		pasta.deleteOnExit();
 		new RepositorioContasArquivoTxt(pasta);
+	}
+
+
+	/**
+	 * O construtor registra a causa no stderr (printStackTrace) antes de lancar
+	 * RepositorioException. Captura o stderr para garantir esse registro.
+	 */
+	@Test
+	public void construtor_falhaAoCriarArquivo_registraErroNoStderrELancaExcecao() throws Exception {
+		File pastaInexistente = new File(arquivoTeste.getParentFile(), "pasta_inexistente_stderr_xyz");
+		java.io.PrintStream stderrOriginal = System.err;
+		java.io.ByteArrayOutputStream capturado = new java.io.ByteArrayOutputStream();
+		System.setErr(new java.io.PrintStream(capturado, true));
+		try {
+			new RepositorioContasArquivoTxt(new File(pastaInexistente, "contas.txt"));
+			fail("Deveria ter lancado RepositorioException");
+		} catch (RepositorioException e) {
+			assertTrue(capturado.toString().contains("IOException"));
+		} finally {
+			System.setErr(stderrOriginal);
+		}
+	}
+
+	/**
+	 * A linha de ContaEspecial sem o campo bonus (3 campos) e lida corretamente.
+	 */
+	@Test
+	public void lerArquivo_contaEspecialSemBonus_carregaContaEspecial() throws Exception {
+		escreverArquivo("3 103 800.0\n");
+
+		RepositorioContasArquivoTxt repo = new RepositorioContasArquivoTxt(arquivoTeste);
+
+		assertTrue(repo.procurar("103") instanceof ContaEspecial);
+		assertEquals(800.0, repo.procurar("103").getSaldo(), 0.001);
 	}
 
 	// ------------------------------- leitura -------------------------------
@@ -154,7 +190,8 @@ public class TesteRepositorioContasArquivoTxt {
 	 * bonus), mas lerArquivo le so 3. O bonus e lido como tipo da proxima conta e
 	 * o construtor falha com InputMismatchException.
 	 */
-	//@Test
+	@Ignore("Bug conhecido: ver Issue 5 no GitHub (bonus de ContaEspecial nao consumido)")
+	@Test
 	public void lerArquivo_contaEspecialComBonus_carregaContaEspecialEProximaConta() throws Exception {
 		escreverArquivo("3 103 800.0 50.0\n0 104 100.0\n");
 
@@ -201,7 +238,8 @@ public class TesteRepositorioContasArquivoTxt {
 	 * O teste e ignorado se o sistema permitir escrever em arquivo somente leitura
 	 * (ex.: usuario administrador).
 	 */
-	//@Test(expected = RepositorioException.class)
+	@Ignore("Bug conhecido: ver Issue 4 no GitHub (NullPointerException no finally)")
+	@Test(expected = RepositorioException.class)
 	public void inserir_arquivoSomenteLeitura_lancaRepositorioException() throws Exception {
 		RepositorioContasArquivoTxt repo = new RepositorioContasArquivoTxt(arquivoTeste);
 		arquivoTeste.setReadOnly();
@@ -241,7 +279,8 @@ public class TesteRepositorioContasArquivoTxt {
 	 * FALHA ESPERADA (bug): gravarArquivo testa "instanceof Conta" primeiro, e
 	 * Poupanca herda de Conta. A poupanca e regravada como tipo 0 e perde o tipo.
 	 */
-	//@Test
+	@Ignore("Bug conhecido: ver Issue 6 no GitHub (instanceof Conta sobrescreve Poupanca como tipo 0)")
+	@Test
 	public void remover_outraConta_preservaTipoPoupanca() throws Exception {
 		RepositorioContasArquivoTxt repo = new RepositorioContasArquivoTxt(arquivoTeste);
 		repo.inserir(new Conta("321", 100));
@@ -257,7 +296,8 @@ public class TesteRepositorioContasArquivoTxt {
 	 * FALHA ESPERADA (bug): mesmo problema do teste anterior para ContaEspecial,
 	 * que tambem herda de Conta.
 	 */
-	//@Test
+	@Ignore("Bug conhecido: ver Issue 6 no GitHub (instanceof Conta sobrescreve ContaEspecial como tipo 0)")
+	@Test
 	public void remover_outraConta_preservaTipoContaEspecial() throws Exception {
 		RepositorioContasArquivoTxt repo = new RepositorioContasArquivoTxt(arquivoTeste);
 		repo.inserir(new Conta("331", 100));
@@ -291,7 +331,8 @@ public class TesteRepositorioContasArquivoTxt {
 	 * FALHA ESPERADA (bug): mesmo defeito do finally em gravarArquivo (fw null).
 	 * Ignorado quando o sistema permite escrita em arquivo somente leitura.
 	 */
-	//@Test(expected = RepositorioException.class)
+	@Ignore("Bug conhecido: ver Issue 4 no GitHub (NullPointerException no finally)")
+	@Test(expected = RepositorioException.class)
 	public void remover_arquivoSomenteLeitura_lancaRepositorioException() throws Exception {
 		RepositorioContasArquivoTxt repo = new RepositorioContasArquivoTxt(arquivoTeste);
 		repo.inserir(new Conta("992", 100));

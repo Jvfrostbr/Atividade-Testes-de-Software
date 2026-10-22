@@ -2,6 +2,7 @@ package br.ufrpe.poo.banco.negocio;
 
 import static org.junit.Assert.assertEquals;
 
+import org.junit.Ignore;
 import org.junit.Test;
 
 import br.ufrpe.poo.banco.exceptions.SaldoInsuficienteException;
@@ -39,7 +40,8 @@ public class TesteContaImposto {
 	 * somar o imposto (CPMF). Com saldo 100 e debito 100 o total cobrado e 100,38,
 	 * entao deveria lancar SaldoInsuficienteException em vez de deixar saldo negativo.
 	 */
-	//@Test(expected = SaldoInsuficienteException.class)
+	@Ignore("Bug conhecido: ver Issue 3 no GitHub (CPMF nao validado antes do debito)")
+	@Test(expected = SaldoInsuficienteException.class)
 	public void debitar_saldoCobreValorMasNaoOImposto_lancaSaldoInsuficienteException()
 			throws SaldoInsuficienteException {
 		ContaImposto c = new ContaImposto("4", 100);
@@ -49,7 +51,8 @@ public class TesteContaImposto {
 	/**
 	 * FALHA ESPERADA (mesmo bug): o saldo nunca deve ficar negativo por causa de um debito.
 	 */
-	//@Test
+	@Ignore("Bug conhecido: ver Issue 3 no GitHub (saldo fica negativo com CPMF)")
+	@Test
 	public void debitar_saldoCobreValorMasNaoOImposto_saldoNaoFicaNegativo() {
 		ContaImposto c = new ContaImposto("5", 100);
 		try {

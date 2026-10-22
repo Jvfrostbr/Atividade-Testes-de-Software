@@ -166,7 +166,8 @@ public class TesteBancoUnidade {
 	 * de verificar se o cliente a possui. Se o cliente nao possui a conta, a excecao
 	 * e lancada, mas a conta ja foi apagada do repositorio (estado inconsistente).
 	 */
-	//@Test
+	@Ignore("Bug conhecido: ver Issue 1 no GitHub (remove do repositorio antes de validar no cliente)")
+	@Test
 	public void removerConta_clienteNaoPossuiConta_naoRemoveContaDoRepositorio() throws Exception {
 		// Arrange
 		Banco banco = getBancoMockCompleto();
@@ -208,7 +209,8 @@ public class TesteBancoUnidade {
 	 * FALHA ESPERADA (bug): Banco.removerConta chama contas.remover(numeroConta) duas
 	 * vezes (linhas 155 e 159). O correto e remover uma unica vez.
 	 */
-	//@Test
+	@Ignore("Bug conhecido: ver Issue 1 no GitHub (chamada duplicada em removerConta)")
+	@Test
 	public void removerConta_dadosValidos_removeContaDoRepositorioUmaUnicaVez() throws Exception {
 		// Arrange
 		Banco banco = getBancoMockCompleto();

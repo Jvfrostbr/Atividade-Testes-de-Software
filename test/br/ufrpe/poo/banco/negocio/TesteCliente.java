@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
 
+import org.junit.Ignore;
 import org.junit.Test;
 
 import br.ufrpe.poo.banco.exceptions.ClienteJaPossuiContaException;
@@ -81,7 +82,8 @@ public class TesteCliente {
 	 * FALHA ESPERADA (bug): removerTodasAsContas atribui null a lista em vez de
 	 * esvaziar. O correto e a lista ficar vazia e continuar utilizavel.
 	 */
-	//@Test
+	@Ignore("Bug conhecido: ver Issue 2 no GitHub (removerTodasAsContas atribui null)")
+	@Test
 	public void removerTodasAsContas_deixaListaVaziaEUtilizavel() throws ClienteJaPossuiContaException {
 		Cliente c1 = new Cliente("nome", "123");
 		c1.adicionarConta("10");

@@ -7,6 +7,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 
 import br.ufrpe.poo.banco.exceptions.ClienteJaCadastradoException;
@@ -198,4 +199,24 @@ public class TesteBanco {
 		assertEquals(null, banco.procurarCliente("333"));
 	}
 
+	/**
+	 * FALHA ESPERADA (bug): removerCliente itera sobre c.getContas() com for-each
+	 * enquanto removerConta remove da mesma lista, causando ConcurrentModificationException.
+	 */
+	@Ignore("Bug conhecido: ver Issue 8 no GitHub (ConcurrentModificationException em removerCliente)")
+	@Test
+	public void removerCliente_clienteComContas_removeClienteEContasComSucesso() throws Exception {
+		Cliente c = new Cliente("Joao", "444");
+		banco.cadastrarCliente(c);
+		Conta conta = new Conta("701", 100);
+		banco.cadastrar(conta);
+		banco.associarConta("444", "701");
+
+		banco.removerCliente("444");
+
+		assertEquals(null, banco.procurarCliente("444"));
+		assertEquals(null, banco.procurarConta("701"));
+	}
+
 }
+

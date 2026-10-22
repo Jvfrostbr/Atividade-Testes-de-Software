@@ -186,6 +186,8 @@ Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**
 ## Issue 8: [Bug] `ConcurrentModificationException` em `Banco.removerCliente` ao iterar sobre contas
 
 - **Localização:** `br.ufrpe.poo.banco.negocio.Banco.java`, método `removerCliente(String)`, linhas 138-142.
+- **Teste que comprova a falha:**
+  - `TesteBanco.removerCliente_clienteComContas_removeClienteEContasComSucesso`
 - **Problema observado:**
   O loop `for-each` itera diretamente sobre a lista retornada por `cliente.getContas()`:
   ```java
@@ -203,23 +205,3 @@ Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**
   }
   ```
 
----
-
-## Issue 9: [Bug] `ContaAbstrata.equals` lança `ClassCastException` ao comparar com objetos de outro tipo
-
-- **Localização:** `br.ufrpe.poo.banco.negocio.ContaAbstrata.java`, método `equals(Object)`, linhas 45-50.
-- **Problema observado:**
-  O método realiza coerção de tipo direta sem verificar previamente a instância:
-  ```java
-  ContaAbstrata c = (ContaAbstrata) obj;
-  ```
-  Se `equals` for invocado com uma `String`, um `Cliente` ou qualquer outro objeto, lança imediatamente `ClassCastException`, violando a especificação do contrato `equals(Object)`.
-- **Sugestão:**
-  Validar a instância antes da coerção:
-  ```java
-  if (obj instanceof ContaAbstrata) {
-      ContaAbstrata c = (ContaAbstrata) obj;
-      return this.numero.equals(c.numero);
-  }
-  return false;
-  ```
