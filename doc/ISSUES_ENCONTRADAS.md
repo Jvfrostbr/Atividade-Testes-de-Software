@@ -1,6 +1,6 @@
 # Registro de Falhas e Melhorias (Issues para o GitHub)
 
-Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**, este documento registra formalmente as falhas e oportunidades de melhoria identificadas durante o desenvolvimento dos testes automatizados e análise mutacional. Cada item está estruturado no formato oficial exigido para abertura de issues no repositório GitHub (`[Tipo] Título da Issue`).
+Registra formalmente as falhas e oportunidades de melhoria identificadas durante o desenvolvimento dos testes automatizados e análise mutacional.
 
 ---
 
@@ -55,18 +55,19 @@ Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**
 
 ## Issue 3: [Bug] `ContaImposto.debitar` não valida incidência do CPMF e permite saldo negativo
 
-- **Localização:** `br.ufrpe.poo.banco.negocio.ContaImposto.java`, método `debitar(double)`, linhas 40-45.
+- **Localização:** `br.ufrpe.poo.banco.negocio.ContaImposto.java`, método `debitar(double)`, linhas 26-31.
 - **Teste(s) que comprova(m) a falha:**
   - `TesteContaImposto.debitar_saldoCobreValorMasNaoOImposto_lancaSaldoInsuficienteException`
   - `TesteContaImposto.debitar_saldoCobreValorMasNaoOImposto_saldoNaoFicaNegativo`
 - **Problema observado:**
   A condição de guarda valida apenas se o saldo é suficiente para o valor nominal do débito, ignorando o imposto:
   ```java
-  if (this.getSaldo() >= valor) {
-      this.setSaldo(this.getSaldo() - valor - (valor * CPMF));
-  } else {
-      throw new SaldoInsuficienteException(...);
-  }
+  if (this.getSaldo() < valor)
+      throw new SaldoInsuficienteException(this.getNumero(),
+              this.getSaldo());
+  double imposto = valor * CPMF;
+  double total = valor + imposto;
+  this.setSaldo(this.getSaldo() - total);
   ```
   Por exemplo, se uma conta possui saldo de R$ 100,00 e solicita débito de R$ 100,00, a condição é aceita, porém o débito final é de R$ 100,38, resultando em saldo negativo de -R$ 0,38, violando o invariante da conta.
 - **Sugestão:**
@@ -91,18 +92,22 @@ Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**
 - **Problema observado:**
   Nos blocos `finally`, os objetos `Scanner` e `FileWriter` são fechados sem validação de nulidade:
   ```java
-  finally {
-      fw.close(); // Se o construtor do FileWriter falhar por permissão, fw é null -> NPE
+  } finally {
+      try {
+          fw.close(); // se new FileWriter(...) falhar por permissão, fw é null -> NPE
+      } catch (IOException e) {
+          throw new RepositorioException(e);
+      }
   }
   ```
-  Em falhas de permissão ou caminho inválido, a `IOException` original é mascarada por um `NullPointerException`, impedindo o lançamento da `RepositorioException` tratada.
+  O mesmo ocorre em `lerArquivo()` com `s.close()` quando `new Scanner(arquivo)` falha. Em falhas de permissão ou caminho inválido, a `IOException` original é mascarada por um `NullPointerException`, impedindo o lançamento da `RepositorioException` tratada.
 - **Sugestão:**
   Adicionar verificação defensiva de nulidade ou utilizar a instrução `try-with-resources`:
   ```java
-  finally {
-      if (fw != null) {
-          fw.close();
-      }
+  try (FileWriter fw = new FileWriter(arquivo, true)) {
+      ...
+  } catch (IOException e) {
+      throw new RepositorioException(e);
   }
   ```
 
@@ -120,13 +125,18 @@ Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**
   `tipoConta (nextInt)`, `numero (next)` e `saldo (Double.parseDouble(next))`.
   O valor do `bonus` permanece pendente no `Scanner`. Na iteração seguinte, o `Scanner` lê o bônus como se fosse o identificador de tipo da próxima conta, provocando `InputMismatchException` ou corrupção total do repositório.
 - **Sugestão:**
-  No `switch(tipoConta)` do método `lerArquivo()`, no `case 3:` (ContaEspecial), consumir o token de bônus e atribuí-lo à conta:
+  No `switch(tipoConta)` do método `lerArquivo()`, no `case 3:` (ContaEspecial), consumir o token de bônus e restaurá-lo na conta. Não se deve usar `ce.creditar(bonus)`, pois `ContaEspecial.creditar` somaria o bônus ao saldo e ainda geraria 1% de bônus novo. Como o atributo `bonus` é `protected` e o repositório está em outro pacote (`dados`), é preciso expor uma forma de restaurá-lo, por exemplo um construtor adicional em `ContaEspecial`:
   ```java
+  // ContaEspecial
+  public ContaEspecial(String numero, double saldo, double bonus) {
+      super(numero, saldo);
+      this.bonus = bonus;
+  }
+
+  // RepositorioContasArquivoTxt.lerArquivo()
   case 3:
       double bonus = Double.parseDouble(s.next());
-      ContaEspecial ce = new ContaEspecial(numero, saldo);
-      ce.creditar(bonus); // ou método específico de recuperação de bônus
-      conta = ce;
+      conta = new ContaEspecial(numero, saldo, bonus);
       break;
   ```
 
@@ -134,7 +144,7 @@ Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**
 
 ## Issue 6: [Bug] Ordem incorreta de verificação de tipos (`instanceof`) ao gravar arquivo
 
-- **Localização:** `br.ufrpe.poo.banco.dados.RepositorioContasArquivoTxt.java`, método `gravarArquivo()`, linhas 143-162.
+- **Localização:** `br.ufrpe.poo.banco.dados.RepositorioContasArquivoTxt.java`, método `gravarArquivo()`, linhas 151-159.
 - **Teste(s) que comprova(m) a falha:**
   - `TesteRepositorioContasArquivoTxt.remover_outraConta_preservaTipoPoupanca`
   - `TesteRepositorioContasArquivoTxt.remover_outraConta_preservaTipoContaEspecial`
@@ -142,25 +152,29 @@ Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**
   A verificação de tipos na gravação foi implementada na seguinte ordem:
   ```java
   if (c instanceof Conta) {
-      linha = "0 " + c.getNumero() + " " + c.getSaldo();
+      fw.write("0 " + c.getNumero() + " " + c.getSaldo());
   } else if (c instanceof Poupanca) {
-      linha = "1 " + ...;
+      fw.write("1 " + c.getNumero() + " " + c.getSaldo());
+  } else if (c instanceof ContaImposto) {
+      fw.write("2 " + c.getNumero() + " " + c.getSaldo());
   } else if (c instanceof ContaEspecial) {
-      linha = "3 " + ...;
+      fw.write("3 " + c.getNumero() + " " + c.getSaldo() + " "
+              + ((ContaEspecial) c).getBonus());
   }
   ```
-  Como `Poupanca` e `ContaEspecial` são subclasses de `Conta`, a primeira condição (`instanceof Conta`) é sempre verdadeira para todas elas. Com isso, os blocos `else if` de `Poupanca` e `ContaEspecial` são código inalcançável (dead code). Ao remover ou atualizar qualquer conta, todas as contas especiais e poupanças são regravadas incorretamente como contas simples (tipo `0`).
+  Como `Poupanca` e `ContaEspecial` são subclasses de `Conta`, a primeira condição (`instanceof Conta`) é verdadeira para ambas. Com isso, os ramos de `Poupanca` e `ContaEspecial` são código inalcançável (dead code). `ContaImposto` não é afetada, pois herda diretamente de `ContaAbstrata`. Ao remover ou atualizar qualquer conta, todas as poupanças e contas especiais do arquivo são regravadas como contas simples (tipo `0`). O método `concatenarEmArquivo` (linhas 114-122) já usa a ordem correta, o que torna o comportamento de `inserir` inconsistente com o de `remover`/`atualizar`.
 - **Sugestão:**
-  Inverter a ordem das checagens polimórficas, verificando as subclasses mais específicas antes da classe base:
+  Verificar as subclasses mais específicas antes da classe base, na mesma ordem já usada em `concatenarEmArquivo`:
   ```java
   if (c instanceof Poupanca) {
-      linha = "1 " + c.getNumero() + " " + c.getSaldo();
-  } else if (c instanceof ContaEspecial) {
-      linha = "3 " + c.getNumero() + " " + c.getSaldo() + " " + ((ContaEspecial) c).getBonus();
+      fw.write("1 " + c.getNumero() + " " + c.getSaldo());
   } else if (c instanceof ContaImposto) {
-      linha = "2 " + c.getNumero() + " " + c.getSaldo();
+      fw.write("2 " + c.getNumero() + " " + c.getSaldo());
+  } else if (c instanceof ContaEspecial) {
+      fw.write("3 " + c.getNumero() + " " + c.getSaldo() + " "
+              + ((ContaEspecial) c).getBonus());
   } else if (c instanceof Conta) {
-      linha = "0 " + c.getNumero() + " " + c.getSaldo();
+      fw.write("0 " + c.getNumero() + " " + c.getSaldo());
   }
   ```
 
@@ -168,15 +182,26 @@ Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**
 
 ## Issue 7: [Bug] Falta de validação de diretório no construtor de `RepositorioContasArquivoTxt`
 
-- **Localização:** `br.ufrpe.poo.banco.dados.RepositorioContasArquivoTxt.java`, construtor, linhas 40-55.
+- **Localização:** `br.ufrpe.poo.banco.dados.RepositorioContasArquivoTxt.java`, construtor, linhas 48-58 (e `lerArquivo()`, linhas 71 e 97).
 - **Teste que comprova a falha:**
   - `TesteRepositorioContasArquivoTxt.construtor_caminhoEUmaPasta_lancaRepositorioException`
 - **Problema observado:**
-  Se o caminho passado como parâmetro apontar para um diretório pré-existente em vez de um arquivo, o método `createNewFile()` retorna falso e não lança exceção imediata. Porém, qualquer operação subsequente de leitura ou escrita causará falhas imprevisíveis no sistema.
-- **Sugestão:**
-  Verificar no construtor se o arquivo informado é um diretório e lançar `RepositorioException`:
+  O construtor só verifica `arquivo.exists()`. Se o caminho apontar para um diretório existente, essa verificação é verdadeira, `createNewFile()` nem é chamado e o construtor segue para `lerArquivo()`. Lá, `new Scanner(arquivo)` lança `FileNotFoundException` (não é possível ler um diretório como arquivo); o `catch` tenta converter em `RepositorioException`, mas o `finally` executa `s.close()` com `s == null` e lança `NullPointerException`, que substitui a exceção tratada:
   ```java
-  if (this.arquivo.isDirectory()) {
+  if (!arquivo.exists()) {   // diretório existe -> pula a criação
+      ...
+  }
+  this.lerArquivo();         // new Scanner(diretorio) -> FileNotFoundException
+  ...
+  } finally {
+      s.close();             // s == null -> NullPointerException
+  }
+  ```
+  Quem usa o repositório recebe um `NullPointerException` em vez da `RepositorioException` declarada na assinatura do construtor.
+- **Sugestão:**
+  Validar no construtor que o caminho não é um diretório e, junto com a correção da Issue 4, proteger o `finally` de `lerArquivo()` contra `Scanner` nulo:
+  ```java
+  if (arquivo.isDirectory()) {
       throw new RepositorioException("O caminho informado é um diretório, não um arquivo.");
   }
   ```
@@ -185,7 +210,7 @@ Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**
 
 ## Issue 8: [Bug] `ConcurrentModificationException` em `Banco.removerCliente` ao iterar sobre contas
 
-- **Localização:** `br.ufrpe.poo.banco.negocio.Banco.java`, método `removerCliente(String)`, linhas 138-142.
+- **Localização:** `br.ufrpe.poo.banco.negocio.Banco.java`, método `removerCliente(String)`, linhas 139-141.
 - **Teste que comprova a falha:**
   - `TesteBanco.removerCliente_clienteComContas_removeClienteEContasComSucesso`
 - **Problema observado:**
