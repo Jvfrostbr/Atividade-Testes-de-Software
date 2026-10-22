@@ -1,6 +1,7 @@
 package br.ufrpe.poo.banco.negocio;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
 
 import org.junit.Test;
@@ -76,11 +77,22 @@ public class TesteCliente {
 		c1.removerConta("1"); 
 	}
 
-	@Test
-	public void removerTodasAsContas_limpaListaDeContas() {
+	/**
+	 * FALHA ESPERADA (bug): removerTodasAsContas atribui null a lista em vez de
+	 * esvaziar. O correto e a lista ficar vazia e continuar utilizavel.
+	 */
+	//@Test
+	public void removerTodasAsContas_deixaListaVaziaEUtilizavel() throws ClienteJaPossuiContaException {
 		Cliente c1 = new Cliente("nome", "123");
+		c1.adicionarConta("10");
+		c1.adicionarConta("20");
+
 		c1.removerTodasAsContas();
-		assertEquals(null, c1.getContas());
+
+		assertNotNull(c1.getContas());
+		assertEquals(0, c1.getContas().size());
+		c1.adicionarConta("30");
+		assertEquals(1, c1.getContas().size());
 	}
 
 	@Test

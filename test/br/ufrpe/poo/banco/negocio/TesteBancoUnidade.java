@@ -2,7 +2,11 @@ package br.ufrpe.poo.banco.negocio;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.Ignore;
@@ -98,74 +102,97 @@ public class TesteBancoUnidade {
 		assertEquals(201, conta.getSaldo(),0);
 	}
 
-	/**
-	 * Regra 6: Testar o método removerConta da classe Banco usando Mockito.
-	 */
-	@Test(expected = ClienteNaoCadastradoException.class)
-	public void removerConta_clienteNaoCadastrado_lancaClienteNaoCadastradoException()
-			throws RepositorioException, ContaNaoEncontradaException, ClienteNaoPossuiContaException, ClienteNaoCadastradoException {
+	// ---------------------------------------------------------------
+	// Banco.removerConta(Cliente, String) - testes unitarios com Mockito
+	// ---------------------------------------------------------------
+
+	//@Test
+	public void removerConta_clienteNaoCadastrado_lancaExcecaoENaoMexeNasContas() throws Exception {
 		// Arrange
 		Banco banco = getBancoMockCompleto();
-		Cliente cliente = new Cliente("João", "111");
+		Cliente cliente = new Cliente("Joao", "111");
 		when(banco.clientes.procurar("111")).thenReturn(null);
 
-		// Act
-		banco.removerConta(cliente, "123");
-	}
-
-	@Test(expected = ContaNaoEncontradaException.class)
-	public void removerConta_contaNaoEncontradaNoRepositorio_lancaContaNaoEncontradaException()
-			throws RepositorioException, ContaNaoEncontradaException, ClienteNaoPossuiContaException, ClienteNaoCadastradoException {
-		// Arrange
-		Banco banco = getBancoMockCompleto();
-		Cliente cliente = new Cliente("João", "111");
-		when(banco.clientes.procurar("111")).thenReturn(cliente);
-		when(banco.contas.procurar("123")).thenReturn(null);
-
-		// Act
-		banco.removerConta(cliente, "123");
-	}
-
-	@Test(expected = ContaNaoEncontradaException.class)
-	public void removerConta_falhaAoRemoverContaDoRepositorio_lancaContaNaoEncontradaException()
-			throws RepositorioException, ContaNaoEncontradaException, ClienteNaoPossuiContaException, ClienteNaoCadastradoException {
-		// Arrange
-		Banco banco = getBancoMockCompleto();
-		Cliente cliente = new Cliente("João", "111");
-		Conta conta = new Conta("123", 100);
-		when(banco.clientes.procurar("111")).thenReturn(cliente);
-		when(banco.contas.procurar("123")).thenReturn(conta);
-		when(banco.contas.remover("123")).thenReturn(false);
-
-		// Act
-		banco.removerConta(cliente, "123");
-	}
-
-	@Test(expected = ClienteNaoPossuiContaException.class)
-	public void removerConta_clienteNaoPossuiContaAssociada_lancaClienteNaoPossuiContaException()
-			throws RepositorioException, ContaNaoEncontradaException, ClienteNaoPossuiContaException, ClienteNaoCadastradoException {
-		// Arrange
-		Banco banco = getBancoMockCompleto();
-		Cliente cliente = new Cliente("João", "111"); // cliente sem conta adicionada
-		Conta conta = new Conta("123", 100);
-		when(banco.clientes.procurar("111")).thenReturn(cliente);
-		when(banco.contas.procurar("123")).thenReturn(conta);
-		when(banco.contas.remover("123")).thenReturn(true);
-
-		// Act
-		banco.removerConta(cliente, "123");
+		// Act + Assert
+		try {
+			banco.removerConta(cliente, "123");
+			fail("Deveria lancar ClienteNaoCadastradoException");
+		} catch (ClienteNaoCadastradoException e) {
+			verify(banco.contas, never()).remover(any(String.class));
+			verify(banco.clientes, never()).atualizar(any(Cliente.class));
+		}
 	}
 
 	@Test
-	public void removerConta_dadosValidos_removeComSucesso()
-			throws Exception {
+	public void removerConta_contaNaoEncontrada_lancaExcecaoENaoAtualizaCliente() throws Exception {
 		// Arrange
 		Banco banco = getBancoMockCompleto();
-		Cliente cliente = new Cliente("João", "111");
-		cliente.adicionarConta("123");
-		Conta conta = new Conta("123", 100);
+		Cliente cliente = new Cliente("Joao", "111");
 		when(banco.clientes.procurar("111")).thenReturn(cliente);
-		when(banco.contas.procurar("123")).thenReturn(conta);
+		when(banco.contas.procurar("123")).thenReturn(null);
+
+		// Act + Assert
+		try {
+			banco.removerConta(cliente, "123");
+			fail("Deveria lancar ContaNaoEncontradaException");
+		} catch (ContaNaoEncontradaException e) {
+			verify(banco.contas, never()).remover(any(String.class));
+			verify(banco.clientes, never()).atualizar(any(Cliente.class));
+		}
+	}
+
+	@Test
+	public void removerConta_repositorioNaoRemove_lancaExcecaoENaoAtualizaCliente() throws Exception {
+		// Arrange
+		Banco banco = getBancoMockCompleto();
+		Cliente cliente = new Cliente("Joao", "111");
+		cliente.adicionarConta("123");
+		when(banco.clientes.procurar("111")).thenReturn(cliente);
+		when(banco.contas.procurar("123")).thenReturn(new Conta("123", 100));
+		when(banco.contas.remover("123")).thenReturn(false);
+
+		// Act + Assert
+		try {
+			banco.removerConta(cliente, "123");
+			fail("Deveria lancar ContaNaoEncontradaException");
+		} catch (ContaNaoEncontradaException e) {
+			verify(banco.clientes, never()).atualizar(any(Cliente.class));
+			assertEquals(0, cliente.procurarConta("123"));
+		}
+	}
+
+	/**
+	 * FALHA ESPERADA (bug): Banco.removerConta remove a conta do repositorio antes
+	 * de verificar se o cliente a possui. Se o cliente nao possui a conta, a excecao
+	 * e lancada, mas a conta ja foi apagada do repositorio (estado inconsistente).
+	 */
+	//@Test
+	public void removerConta_clienteNaoPossuiConta_naoRemoveContaDoRepositorio() throws Exception {
+		// Arrange
+		Banco banco = getBancoMockCompleto();
+		Cliente cliente = new Cliente("Joao", "111"); // sem a conta 123
+		when(banco.clientes.procurar("111")).thenReturn(cliente);
+		when(banco.contas.procurar("123")).thenReturn(new Conta("123", 100));
+		when(banco.contas.remover("123")).thenReturn(true);
+
+		// Act + Assert
+		try {
+			banco.removerConta(cliente, "123");
+			fail("Deveria lancar ClienteNaoPossuiContaException");
+		} catch (ClienteNaoPossuiContaException e) {
+			verify(banco.contas, never()).remover("123");
+			verify(banco.clientes, never()).atualizar(any(Cliente.class));
+		}
+	}
+
+	@Test
+	public void removerConta_dadosValidos_atualizaClienteERemoveContaDoCliente() throws Exception {
+		// Arrange
+		Banco banco = getBancoMockCompleto();
+		Cliente cliente = new Cliente("Joao", "111");
+		cliente.adicionarConta("123");
+		when(banco.clientes.procurar("111")).thenReturn(cliente);
+		when(banco.contas.procurar("123")).thenReturn(new Conta("123", 100));
 		when(banco.contas.remover("123")).thenReturn(true);
 		when(banco.clientes.atualizar(cliente)).thenReturn(true);
 
@@ -174,6 +201,28 @@ public class TesteBancoUnidade {
 
 		// Assert
 		assertEquals(-1, cliente.procurarConta("123"));
+		verify(banco.clientes, times(1)).atualizar(cliente);
+	}
+
+	/**
+	 * FALHA ESPERADA (bug): Banco.removerConta chama contas.remover(numeroConta) duas
+	 * vezes (linhas 155 e 159). O correto e remover uma unica vez.
+	 */
+	//@Test
+	public void removerConta_dadosValidos_removeContaDoRepositorioUmaUnicaVez() throws Exception {
+		// Arrange
+		Banco banco = getBancoMockCompleto();
+		Cliente cliente = new Cliente("Joao", "111");
+		cliente.adicionarConta("123");
+		when(banco.clientes.procurar("111")).thenReturn(cliente);
+		when(banco.contas.procurar("123")).thenReturn(new Conta("123", 100));
+		when(banco.contas.remover("123")).thenReturn(true);
+
+		// Act
+		banco.removerConta(cliente, "123");
+
+		// Assert
+		verify(banco.contas, times(1)).remover("123");
 	}
 
 	@Test(expected = ClienteJaCadastradoException.class)

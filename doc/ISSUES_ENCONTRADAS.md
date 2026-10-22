@@ -1,83 +1,225 @@
 # Registro de Falhas e Melhorias (Issues para o GitHub)
 
-Conforme a Regra 2 (v, vi) e a Regra 3 da atividade prática **PP - 2026.2**, este documento registra as falhas detectadas durante o desenvolvimento dos testes automatizados e fornece os textos prontos para abertura das Issues no GitHub no padrão exigido: `[Tipo] título da issue`.
+Conforme as regras da atividade prática **PP - 2026.2 (Prof. Sidney Nogueira)**, este documento registra formalmente as falhas e oportunidades de melhoria identificadas durante o desenvolvimento dos testes automatizados e análise mutacional. Cada item está estruturado no formato oficial exigido para abertura de issues no repositório GitHub (`[Tipo] Título da Issue`).
 
 ---
 
-## Issue 1: [Bug] ConcurrentModificationException ao remover cliente com contas associadas
+## Issue 1: [Bug] Chamada duplicada e remoção prematura em `Banco.removerConta`
 
-**Localização:** Classe `Banco`, método `removerCliente(String cpf)`, linhas 138-141.
-
-**Problema observado:**
-No método `removerCliente`, o loop itera sobre a coleção retornada por `cliente.getContas()`:
-```java
-for (String numConta : cliente.getContas()) {
-    this.removerConta(cliente, numConta);
-}
-```
-Contudo, o método `removerConta(cliente, numConta)` invoca internamente `cliente.removerConta(numeroConta)`, que remove o elemento da mesma lista `ArrayList<String>` sendo percorrida pelo `for-each`. Isso causa imediatamente um `java.util.ConcurrentModificationException`, quebrando a execução e deixando o banco de dados em estado inconsistente.
-
-**Sugestão:**
-Iterar sobre uma cópia da lista de contas ou limpar a lista após a remoção das contas do repositório, por exemplo:
-```java
-List<String> contasParaRemover = new ArrayList<>(cliente.getContas());
-for (String numConta : contasParaRemover) {
-    this.removerConta(cliente, numConta);
-}
-```
-
----
-
-## Issue 2: [Bug] Incompatibilidade de leitura e escrita para ContaEspecial no repositório de arquivos de texto
-
-**Localização:** Classe `RepositorioContasArquivoTxt`, método `lerArquivo()`, linhas 71-93.
-
-**Problema observado:**
-Ao salvar uma `ContaEspecial`, o método `concatenarEmArquivo` / `gravarArquivo` escreve 4 valores na linha:
-`3 <numero> <saldo> <bonus>`
-Porém, no método `lerArquivo()`, a rotina consome apenas 3 tokens para cada conta:
-`tipoConta (nextInt)`, `numero (next)` e `saldo (Double.parseDouble(next))`.
-O token correspondente ao `bonus` não é lido nem descartado pelo `Scanner`. Na iteração seguinte, o `Scanner` tenta ler o `bonus` como sendo o `tipoConta` da próxima conta, provocando `java.util.InputMismatchException` ou lendo dados completamente corrompidos.
-
-**Sugestão:**
-No método `lerArquivo()`, dentro do `case 3:` ou logo após ler o saldo, verificar se o tipo da conta é especial e consumir o bônus:
-```java
-case 3:
-    double bonus = Double.parseDouble(s.next());
-    ContaEspecial ce = new ContaEspecial(numero, saldo);
-    // atribuir ou acumular o bonus lido
-    conta = ce;
-    break;
-```
+- **Localização:** `br.ufrpe.poo.banco.negocio.Banco.java`, método `removerConta(Cliente, String)`, linhas 155-159.
+- **Teste(s) que comprova(m) a falha:**
+  - `TesteBancoUnidade.removerConta_dadosValidos_removeContaDoRepositorioUmaUnicaVez`
+  - `TesteBancoUnidade.removerConta_clienteNaoPossuiConta_naoRemoveContaDoRepositorio`
+- **Problema observado:**
+  O método remove a conta do repositório duas vezes consecutivas:
+  ```java
+  if (!this.contas.remover(numeroConta))
+      throw new ContaNaoEncontradaException();
+  cliente.removerConta(numeroConta);
+  this.clientes.atualizar(cliente);
+  this.contas.remover(numeroConta); // Linha 159: redundante
+  ```
+  Além da redundância na linha 159, há uma falha de consistência transacional: a conta é removida do repositório (`this.contas.remover`) *antes* de remover do cliente (`cliente.removerConta`). Se o cliente não possuir a referida conta, `cliente.removerConta` lança `ClienteNaoPossuiContaException`, mas a conta já foi excluída do repositório, deixando o sistema em estado inconsistente.
+- **Sugestão:**
+  Validar a posse da conta no cliente antes de efetuar a exclusão no repositório e remover a segunda chamada redundante na linha 159:
+  ```java
+  cliente.removerConta(numeroConta);
+  if (!this.contas.remover(numeroConta)) {
+      throw new ContaNaoEncontradaException();
+  }
+  this.clientes.atualizar(cliente);
+  ```
 
 ---
 
-## Issue 3: [Melhoria] Remoção duplicada redundante de conta no método removerConta
+## Issue 2: [Bug] `Cliente.removerTodasAsContas` atribui `null` à lista de contas
 
-**Localização:** Classe `Banco`, método `removerConta(Cliente, String)`, linhas 155-160.
-
-**Problema observado:**
-O método `removerConta` executa a chamada `this.contas.remover(numeroConta)` na linha 155 para validação:
-```java
-if (!this.contas.remover(numeroConta))
-    throw new ContaNaoEncontradaException();
-cliente.removerConta(numeroConta);
-this.clientes.atualizar(cliente);
-this.contas.remover(numeroConta); // Linha 159: redundante
-```
-A segunda chamada na linha 159 é completamente desnecessária, consome processamento e gera nova gravação em disco no repositório texto.
-
-**Sugestão:**
-Remover a chamada duplicada na linha 159.
+- **Localização:** `br.ufrpe.poo.banco.negocio.Cliente.java`, método `removerTodasAsContas()`, linha 106.
+- **Teste que comprova a falha:**
+  - `TesteCliente.removerTodasAsContas_deixaListaVaziaEUtilizavel`
+- **Problema observado:**
+  O método implementa a remoção de contas atribuindo `null` à referência interna:
+  ```java
+  this.contas = null;
+  ```
+  Isso quebra o contrato do objeto: qualquer chamada subsequente a `adicionarConta`, `getContas` ou `procurarConta` resulta em `NullPointerException`.
+- **Sugestão:**
+  Substituir a atribuição por limpeza da coleção:
+  ```java
+  if (this.contas != null) {
+      this.contas.clear();
+  }
+  ```
 
 ---
 
-## Issue 4: [Melhoria] Método removerTodasAsContas atribui null à lista de contas do Cliente
+## Issue 3: [Bug] `ContaImposto.debitar` não valida incidência do CPMF e permite saldo negativo
 
-**Localização:** Classe `Cliente`, método `removerTodasAsContas()`, linha 106.
+- **Localização:** `br.ufrpe.poo.banco.negocio.ContaImposto.java`, método `debitar(double)`, linhas 40-45.
+- **Teste(s) que comprova(m) a falha:**
+  - `TesteContaImposto.debitar_saldoCobreValorMasNaoOImposto_lancaSaldoInsuficienteException`
+  - `TesteContaImposto.debitar_saldoCobreValorMasNaoOImposto_saldoNaoFicaNegativo`
+- **Problema observado:**
+  A condição de guarda valida apenas se o saldo é suficiente para o valor nominal do débito, ignorando o imposto:
+  ```java
+  if (this.getSaldo() >= valor) {
+      this.setSaldo(this.getSaldo() - valor - (valor * CPMF));
+  } else {
+      throw new SaldoInsuficienteException(...);
+  }
+  ```
+  Por exemplo, se uma conta possui saldo de R$ 100,00 e solicita débito de R$ 100,00, a condição é aceita, porém o débito final é de R$ 100,38, resultando em saldo negativo de -R$ 0,38, violando o invariante da conta.
+- **Sugestão:**
+  Calcular o débito total prévio (valor + imposto) e verificar se o saldo é suficiente para cobrir o total:
+  ```java
+  double valorTotal = valor + (valor * CPMF);
+  if (this.getSaldo() >= valorTotal) {
+      this.setSaldo(this.getSaldo() - valorTotal);
+  } else {
+      throw new SaldoInsuficienteException(this.getNumero(), this.getSaldo());
+  }
+  ```
 
-**Problema observado:**
-O método define `this.contas = null;`. Se qualquer outro método do cliente (como `adicionarConta`, `getContas`, `procurarConta`) for invocado após essa operação, ocorrerá `NullPointerException`.
+---
 
-**Sugestão:**
-Utilizar `this.contas.clear();` em vez de atribuir `null`.
+## Issue 4: [Bug] `NullPointerException` no fechamento de fluxos de I/O em `RepositorioContasArquivoTxt`
+
+- **Localização:** `br.ufrpe.poo.banco.dados.RepositorioContasArquivoTxt.java`, métodos `concatenarEmArquivo` (linha 131), `gravarArquivo` (linha 170) e `lerArquivo` (linha 97).
+- **Teste(s) que comprova(m) a falha:**
+  - `TesteRepositorioContasArquivoTxt.inserir_arquivoSomenteLeitura_lancaRepositorioException`
+  - `TesteRepositorioContasArquivoTxt.remover_arquivoSomenteLeitura_lancaRepositorioException`
+- **Problema observado:**
+  Nos blocos `finally`, os objetos `Scanner` e `FileWriter` são fechados sem validação de nulidade:
+  ```java
+  finally {
+      fw.close(); // Se o construtor do FileWriter falhar por permissão, fw é null -> NPE
+  }
+  ```
+  Em falhas de permissão ou caminho inválido, a `IOException` original é mascarada por um `NullPointerException`, impedindo o lançamento da `RepositorioException` tratada.
+- **Sugestão:**
+  Adicionar verificação defensiva de nulidade ou utilizar a instrução `try-with-resources`:
+  ```java
+  finally {
+      if (fw != null) {
+          fw.close();
+      }
+  }
+  ```
+
+---
+
+## Issue 5: [Bug] Desserialização corrompida de `ContaEspecial` em `RepositorioContasArquivoTxt.lerArquivo`
+
+- **Localização:** `br.ufrpe.poo.banco.dados.RepositorioContasArquivoTxt.java`, método `lerArquivo()`, linhas 71-93.
+- **Teste que comprova a falha:**
+  - `TesteRepositorioContasArquivoTxt.lerArquivo_contaEspecialComBonus_carregaContaEspecialEProximaConta`
+- **Problema observado:**
+  Ao salvar uma `ContaEspecial`, o método `concatenarEmArquivo` grava 4 colunas:
+  `3 <numero> <saldo> <bonus>`
+  Entretanto, o método `lerArquivo()` consome apenas 3 colunas para qualquer conta:
+  `tipoConta (nextInt)`, `numero (next)` e `saldo (Double.parseDouble(next))`.
+  O valor do `bonus` permanece pendente no `Scanner`. Na iteração seguinte, o `Scanner` lê o bônus como se fosse o identificador de tipo da próxima conta, provocando `InputMismatchException` ou corrupção total do repositório.
+- **Sugestão:**
+  No `switch(tipoConta)` do método `lerArquivo()`, no `case 3:` (ContaEspecial), consumir o token de bônus e atribuí-lo à conta:
+  ```java
+  case 3:
+      double bonus = Double.parseDouble(s.next());
+      ContaEspecial ce = new ContaEspecial(numero, saldo);
+      ce.creditar(bonus); // ou método específico de recuperação de bônus
+      conta = ce;
+      break;
+  ```
+
+---
+
+## Issue 6: [Bug] Ordem incorreta de verificação de tipos (`instanceof`) ao gravar arquivo
+
+- **Localização:** `br.ufrpe.poo.banco.dados.RepositorioContasArquivoTxt.java`, método `gravarArquivo()`, linhas 143-162.
+- **Teste(s) que comprova(m) a falha:**
+  - `TesteRepositorioContasArquivoTxt.remover_outraConta_preservaTipoPoupanca`
+  - `TesteRepositorioContasArquivoTxt.remover_outraConta_preservaTipoContaEspecial`
+- **Problema observado:**
+  A verificação de tipos na gravação foi implementada na seguinte ordem:
+  ```java
+  if (c instanceof Conta) {
+      linha = "0 " + c.getNumero() + " " + c.getSaldo();
+  } else if (c instanceof Poupanca) {
+      linha = "1 " + ...;
+  } else if (c instanceof ContaEspecial) {
+      linha = "3 " + ...;
+  }
+  ```
+  Como `Poupanca` e `ContaEspecial` são subclasses de `Conta`, a primeira condição (`instanceof Conta`) é sempre verdadeira para todas elas. Com isso, os blocos `else if` de `Poupanca` e `ContaEspecial` são código inalcançável (dead code). Ao remover ou atualizar qualquer conta, todas as contas especiais e poupanças são regravadas incorretamente como contas simples (tipo `0`).
+- **Sugestão:**
+  Inverter a ordem das checagens polimórficas, verificando as subclasses mais específicas antes da classe base:
+  ```java
+  if (c instanceof Poupanca) {
+      linha = "1 " + c.getNumero() + " " + c.getSaldo();
+  } else if (c instanceof ContaEspecial) {
+      linha = "3 " + c.getNumero() + " " + c.getSaldo() + " " + ((ContaEspecial) c).getBonus();
+  } else if (c instanceof ContaImposto) {
+      linha = "2 " + c.getNumero() + " " + c.getSaldo();
+  } else if (c instanceof Conta) {
+      linha = "0 " + c.getNumero() + " " + c.getSaldo();
+  }
+  ```
+
+---
+
+## Issue 7: [Bug] Falta de validação de diretório no construtor de `RepositorioContasArquivoTxt`
+
+- **Localização:** `br.ufrpe.poo.banco.dados.RepositorioContasArquivoTxt.java`, construtor, linhas 40-55.
+- **Teste que comprova a falha:**
+  - `TesteRepositorioContasArquivoTxt.construtor_caminhoEUmaPasta_lancaRepositorioException`
+- **Problema observado:**
+  Se o caminho passado como parâmetro apontar para um diretório pré-existente em vez de um arquivo, o método `createNewFile()` retorna falso e não lança exceção imediata. Porém, qualquer operação subsequente de leitura ou escrita causará falhas imprevisíveis no sistema.
+- **Sugestão:**
+  Verificar no construtor se o arquivo informado é um diretório e lançar `RepositorioException`:
+  ```java
+  if (this.arquivo.isDirectory()) {
+      throw new RepositorioException("O caminho informado é um diretório, não um arquivo.");
+  }
+  ```
+
+---
+
+## Issue 8: [Bug] `ConcurrentModificationException` em `Banco.removerCliente` ao iterar sobre contas
+
+- **Localização:** `br.ufrpe.poo.banco.negocio.Banco.java`, método `removerCliente(String)`, linhas 138-142.
+- **Problema observado:**
+  O loop `for-each` itera diretamente sobre a lista retornada por `cliente.getContas()`:
+  ```java
+  for (String numConta : cliente.getContas()) {
+      this.removerConta(cliente, numConta);
+  }
+  ```
+  O método `this.removerConta(cliente, numConta)` invoca `cliente.removerConta(numConta)`, que modifica estruturalmente o `ArrayList` enquanto ele está sendo percorrido pelo iterador, provocando `ConcurrentModificationException`.
+- **Sugestão:**
+  Iterar sobre uma cópia superficial da lista de contas:
+  ```java
+  List<String> contas = new ArrayList<>(cliente.getContas());
+  for (String numConta : contas) {
+      this.removerConta(cliente, numConta);
+  }
+  ```
+
+---
+
+## Issue 9: [Bug] `ContaAbstrata.equals` lança `ClassCastException` ao comparar com objetos de outro tipo
+
+- **Localização:** `br.ufrpe.poo.banco.negocio.ContaAbstrata.java`, método `equals(Object)`, linhas 45-50.
+- **Problema observado:**
+  O método realiza coerção de tipo direta sem verificar previamente a instância:
+  ```java
+  ContaAbstrata c = (ContaAbstrata) obj;
+  ```
+  Se `equals` for invocado com uma `String`, um `Cliente` ou qualquer outro objeto, lança imediatamente `ClassCastException`, violando a especificação do contrato `equals(Object)`.
+- **Sugestão:**
+  Validar a instância antes da coerção:
+  ```java
+  if (obj instanceof ContaAbstrata) {
+      ContaAbstrata c = (ContaAbstrata) obj;
+      return this.numero.equals(c.numero);
+  }
+  return false;
+  ```
