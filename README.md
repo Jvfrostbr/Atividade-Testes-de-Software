@@ -41,16 +41,16 @@ Critérios avaliados:
 <summary><b> Clique para visualizar as evidências de cobertura (EclEmma e PIT)</b></summary>
 
 #### Cobertura de Linhas (EclEmma)
-![Cobertura de Linhas](doc/prints/eclemma-linhas.png)
+![Cobertura de Linhas](doc/prints/img4.jpeg)
 
 #### Cobertura de Decisões/Ramos (EclEmma)
-![Cobertura de Decisões](doc/prints/eclemma-decisoes.png)
+![Cobertura de Decisões](doc/prints/img5.jpeg)
 
 #### Análise de Mutantes - br.ufrpe.poo.banco.negocio (PIT)
-![Mutações Negócio](doc/prints/pit-negocio.png)
+![Mutações Negócio](doc/prints/img2.jpeg)
 
 #### Análise de Mutantes - br.ufrpe.poo.banco.dados (PIT)
-![Mutações Dados](doc/prints/pit-dados.png)
+![Mutações Dados](doc/prints/img1.jpeg)
 
 </details>
 
@@ -73,7 +73,7 @@ Para conciliar a execução plena do PIT com o registro formal exigido pelo prof
 #### Evidência da Execução no JUnit (12 Falhas Reais Comprovadas)
 A imagem abaixo registra a execução da suíte completa no Eclipse sem `@Ignore`, comprovando que os 12 testes elaborados revelam concretamente os defeitos no sistema (5 erros e 7 falhas com barra vermelha):
 
-![Execução no JUnit comprovando as 12 falhas](doc/prints/junit-falhas-reais.png)
+![Execução no JUnit comprovando as 12 falhas](doc/prints/img3.jpeg)
 
 ### Mapeamento dos 12 Testes Ignorados e Bugs Comprovados:
 
