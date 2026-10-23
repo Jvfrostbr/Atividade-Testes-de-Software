@@ -1,11 +1,12 @@
 # Atividade Prática - Testes de Software (PP - 2026.2)
 **Universidade Federal Rural de Pernambuco (UFRPE)**  
-**Docente:** Prof. Sidney Nogueira  
 **Disciplina:** Testes de Software  
+**Docente:** Prof. Sidney Nogueira  
+**Discentes:** Beatriz Regina de Figueiredo, Gabriel Nascimento Ramos de Souza, João Victor Morais Barreto da Silva  
 
 ---
 
-## 🎯 Objetivo da Atividade
+## Objetivo da Atividade
 Evoluir a suíte de testes unitários e de integração do sistema bancário acadêmico para atingir cobertura mínima de **85%** nas seguintes classes-alvo:
 1. `br.ufrpe.poo.banco.negocio.Banco`
 2. `br.ufrpe.poo.banco.negocio.Cliente`
@@ -23,7 +24,7 @@ Critérios avaliados:
 
 ---
 
-## 📊 Tabela Comparativa de Cobertura (Antes vs. Depois)
+## Tabela Comparativa de Cobertura (Antes vs. Depois)
 
 *Os dados da coluna "Antes" correspondem aos valores nominais fornecidos no enunciado oficial da atividade prática. Os dados da coluna "Depois" correspondem às medições reais obtidas no Eclipse IDE (EclEmma para Linhas e Decisões; Pitclipse para Mutações).*
 
@@ -34,11 +35,11 @@ Critérios avaliados:
 | **`ContaAbstrata`** | 88 | **100,0%** (17/17) | 100 | **100,0%** (4/4) | 78 | **89%** (8/9) | ✅ Atingida |
 | **`ContaImposto`** | 77 | **100,0%** (9/9) | 50 | **100,0%** (2/2) | 83 | **100%** (6/6) | ✅ Atingida |
 | **`RepositorioContasArquivoTxt`** | 0 | **90,3%** (84/93) | 0 | **93,9%** (31/33) | 0 | **87%** (39/45) | ✅ Atingida |
-| **Total Consolidado** | — | **94,1%** (222/236) | — | **90,5%** (86/95) | — | **91,0%** (101/111) | 🏆 **Todas Atingidas!** |
+| **Total Consolidado** | — | **94,1%** (222/236) | — | **90,5%** (86/95) | — | **91,0%** (101/111) | **Todas Atingidas!** |
 
 ---
 
-## 🚦 Execução dos Testes e Registro de Falhas / Bugs
+## Execução dos Testes e Registro de Falhas / Bugs
 
 A suíte completa (`br.ufrpe.poo.banco.negocio.TodosOsTestes`) contém **99 testes automatizados**:
 - ✅ **Testes Ativos que Passam:** 87 testes (100% verdes)
@@ -71,7 +72,7 @@ Para conciliar a execução plena do PIT com o registro formal exigido pelo prof
 
 ---
 
-## 🧪 Testes Unitários com Mockito (`TesteBancoUnidade.java`)
+## Testes Unitários com Mockito (`TesteBancoUnidade.java`)
 Para o método `Banco.removerConta(Cliente, String)` e suas validações, foram implementados testes unitários isolados com mocks e verificação de comportamento via `Mockito.verify`:
 - `removerConta_dadosValidos_removeContaDoRepositorioUmaUnicaVez`: usa `verify(banco.contas, times(1)).remover("123")` para checar chamada única ao repositório.
 - `removerConta_dadosValidos_atualizaClienteERemoveContaDoCliente`: verifica que a conta é desvinculada do cliente e `banco.clientes.atualizar(cliente)` é chamado.
@@ -81,6 +82,6 @@ Para o método `Banco.removerConta(Cliente, String)` e suas validações, foram 
 
 ---
 
-## 🐛 Catálogo de Issues do GitHub
+## Catálogo de Issues do GitHub
 O detalhamento de todos os 8 defeitos com localização, impacto e sugestão de correção está documentado em:  
-👉 **[`doc/ISSUES_ENCONTRADAS.md`](doc/ISSUES_ENCONTRADAS.md)**
+**[`doc/ISSUES_ENCONTRADAS.md`](doc/ISSUES_ENCONTRADAS.md)**
