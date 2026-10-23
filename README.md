@@ -30,28 +30,50 @@ Critérios avaliados:
 
 | Classe Alvo | Linhas (Antes) | Linhas (Depois) | Decisões (Antes) | Decisões (Depois) | Mutações (Antes) | Mutações (Depois) | Meta ($\ge 85\%$) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`Banco`** | 39 | **96,5%** (83/86) | 25 | **85,4%** (41/48) | 41 | **92%** (36/39) | ✅ Atingida |
-| **`Cliente`** | 51 | **93,5%** (29/31) | 50 | **100,0%** (8/8) | 33 | **100%** (12/12) | ✅ Atingida |
-| **`ContaAbstrata`** | 88 | **100,0%** (17/17) | 100 | **100,0%** (4/4) | 78 | **89%** (8/9) | ✅ Atingida |
-| **`ContaImposto`** | 77 | **100,0%** (9/9) | 50 | **100,0%** (2/2) | 83 | **100%** (6/6) | ✅ Atingida |
-| **`RepositorioContasArquivoTxt`** | 0 | **90,3%** (84/93) | 0 | **93,9%** (31/33) | 0 | **87%** (39/45) | ✅ Atingida |
-| **Total Consolidado** | — | **94,1%** (222/236) | — | **90,5%** (86/95) | — | **91,0%** (101/111) | **Todas Atingidas!** |
+| **`Banco`** | 39 | **98,8%** (85/86) | 25 | **89,6%** (43/48) | 41 | **92%** (36/39) | Atingida |
+| **`Cliente`** | 51 | **100,0%** (31/31) | 50 | **100,0%** (8/8) | 33 | **100%** (12/12) | Atingida |
+| **`ContaAbstrata`** | 88 | **100,0%** (17/17) | 100 | **100,0%** (4/4) | 78 | **89%** (8/9) | Atingida |
+| **`ContaImposto`** | 77 | **100,0%** (9/9) | 50 | **100,0%** (2/2) | 83 | **100%** (6/6) | Atingida |
+| **`RepositorioContasArquivoTxt`** | 0 | **93,5%** (87/93) | 0 | **93,9%** (31/33) | 0 | **87%** (39/45) | Atingida |
+| **Total Consolidado** | — | **97,0%** (229/236) | — | **92,6%** (88/95) | — | **91,0%** (101/111) | **Todas Atingidas!** |
+
+<details>
+<summary><b> Clique para visualizar as evidências de cobertura (EclEmma e PIT)</b></summary>
+
+#### Cobertura de Linhas (EclEmma)
+![Cobertura de Linhas](doc/prints/eclemma-linhas.png)
+
+#### Cobertura de Decisões/Ramos (EclEmma)
+![Cobertura de Decisões](doc/prints/eclemma-decisoes.png)
+
+#### Análise de Mutantes - br.ufrpe.poo.banco.negocio (PIT)
+![Mutações Negócio](doc/prints/pit-negocio.png)
+
+#### Análise de Mutantes - br.ufrpe.poo.banco.dados (PIT)
+![Mutações Dados](doc/prints/pit-dados.png)
+
+</details>
 
 ---
 
 ## Execução dos Testes e Registro de Falhas / Bugs
 
-A suíte completa (`br.ufrpe.poo.banco.negocio.TodosOsTestes`) contém **99 testes automatizados**:
-- ✅ **Testes Ativos que Passam:** 87 testes (100% verdes)
-- ⚠️ **Testes Anotados com `@Ignore` (Provas das Issues):** 12 testes
+A suíte completa (`br.ufrpe.poo.banco.negocio.TodosOsTestes`) contém **100 testes automatizados**:
+- **Testes Ativos que Passam:** 88 testes (100% verdes)
+- **Testes Anotados com `@Ignore` (Provas das Issues):** 12 testes (5 erros e 7 falhas comprovadas)
 
 ### Por que os testes de bugs utilizam `@Ignore`?
 O runner do framework de mutação **PIT** exige como pré-condição estrita uma suíte de testes 100% verde para calcular a cobertura de mutantes (*"Mutation testing requires a green suite"*). Se existirem testes que falham durante a linha de base, o PIT aborta prematuramente sem gerar o relatório.
 
 Para conciliar a execução plena do PIT com o registro formal exigido pelo professor dos testes que revelam defeitos, os testes que exercitam bugs foram anotados com `@Ignore("Bug conhecido: ver Issue #N no GitHub")`. Dessa forma:
-1. O **PIT executa perfeitamente** no Eclipse e na linha de comando sobre os 87 testes íntegros;
+1. O **PIT executa perfeitamente** no Eclipse e na linha de comando sobre os 88 testes íntegros;
 2. No **JUnit**, os testes não são perdidos: aparecem explicitamente listados como *Skipped / Ignored* com o motivo e o número da Issue correspondente;
 3. Ao remover temporariamente a anotação `@Ignore`, os 12 testes falham imediatamente, servindo como prova de reprodução de cada defeito reportado.
+
+#### Evidência da Execução no JUnit (12 Falhas Reais Comprovadas)
+A imagem abaixo registra a execução da suíte completa no Eclipse sem `@Ignore`, comprovando que os 12 testes elaborados revelam concretamente os defeitos no sistema (5 erros e 7 falhas com barra vermelha):
+
+![Execução no JUnit comprovando as 12 falhas](doc/prints/junit-falhas-reais.png)
 
 ### Mapeamento dos 12 Testes Ignorados e Bugs Comprovados:
 
