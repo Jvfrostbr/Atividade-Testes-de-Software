@@ -106,7 +106,7 @@ public class TesteBancoUnidade {
 	// Banco.removerConta(Cliente, String) - testes unitarios com Mockito
 	// ---------------------------------------------------------------
 
-	//@Test
+	@Test
 	public void removerConta_clienteNaoCadastrado_lancaExcecaoENaoMexeNasContas() throws Exception {
 		// Arrange
 		Banco banco = getBancoMockCompleto();
