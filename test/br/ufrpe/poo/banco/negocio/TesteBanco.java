@@ -203,7 +203,6 @@ public class TesteBanco {
 	 * FALHA ESPERADA (bug): removerCliente itera sobre c.getContas() com for-each
 	 * enquanto removerConta remove da mesma lista, causando ConcurrentModificationException.
 	 */
-	@Ignore("Bug conhecido: ver Issue 8 no GitHub (ConcurrentModificationException em removerCliente)")
 	@Test
 	public void removerCliente_clienteComContas_removeClienteEContasComSucesso() throws Exception {
 		Cliente c = new Cliente("Joao", "444");
