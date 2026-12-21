@@ -135,8 +135,10 @@ public class Banco implements IGerencia, ICliente {
 		if (cliente == null) {
 			throw new ClienteNaoCadastradoException();
 		}
-		// remove as contas associadas ao cliente
-		for (String numConta : cliente.getContas()) {
+		// remove as contas associadas ao cliente (itera sobre uma copia:
+		// removerConta modifica a lista de contas durante o loop)
+		java.util.List<String> contas = new java.util.ArrayList<>(cliente.getContas());
+		for (String numConta : contas) {
 			this.removerConta(cliente, numConta);
 		}
 		// remove cliente do repositorio
